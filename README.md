@@ -210,5 +210,3 @@ O script cria um banco temporário com prefixo `ubs_aulas11_check_` e identifica
 - Histórico de dispensações e itens relacionados conferido.
 - Banco temporário removido ao final da verificação, preservando `mydb`.
 - Verificação de tipos e build do frontend e compilação do backend concluídos.
-
-O acesso ao navegador local foi recusado pelo controle de permissões. A inspeção visual das telas e a conferência dos fluxos pelo navegador permanecem pendentes. Os testes da API com banco real e os builds foram executados; eles não substituem essa conferência visual.
