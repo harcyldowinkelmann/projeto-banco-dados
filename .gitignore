@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.cache/
+dist/
+backend/bin/
+*.exe
+*.log
+.DS_Store
+

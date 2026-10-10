@@ -1,0 +1,7 @@
+{
+  "typescript.tsdk": "frontend/node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "vetur.validation.script": false,
+  "vetur.validation.interpolation": false,
+  "vetur.validation.template": false
+}
