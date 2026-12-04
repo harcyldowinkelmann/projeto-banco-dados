@@ -148,6 +148,10 @@ func (h Handler) list(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h Handler) options(w http.ResponseWriter, r *http.Request) {
+	if r.PathValue("resource") == "lotes" && r.URL.Query().Has("funcionario_cpf") {
+		h.dispensationLotOptions(w, r)
+		return
+	}
 	cfg, ok := h.resource(w, r)
 	if !ok {
 		return
@@ -245,9 +249,9 @@ func (h Handler) save(w http.ResponseWriter, r *http.Request, updating bool) {
 		return
 	}
 	if cfg.readOnly {
-		message := "O registro de dispensações será disponibilizado na etapa de operações de estoque."
+		message := "Use a operação de registro de dispensação para movimentar o estoque."
 		if updating {
-			message = "Este recurso está disponível apenas para consulta."
+			message = "Esta operação não permite alterar dispensações registradas."
 		}
 		respond(w, 405, map[string]string{"error": message})
 		return

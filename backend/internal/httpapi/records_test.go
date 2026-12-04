@@ -25,7 +25,7 @@ func TestRejectedRegistrationsDoNotReachDatabase(t *testing.T) {
 		{"JSON adicional", "suprimentos", `{} {}`, "", 400},
 		{"corpo nulo", "ubs", `null`, "", 400},
 		{"recurso desconhecido", "desconhecido", `{}`, "", 404},
-		{"dispensação fora da etapa", "dispensacoes", `{}`, "", 405},
+		{"dispensação sem dados", "dispensacoes", `{}`, "itens", 422},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

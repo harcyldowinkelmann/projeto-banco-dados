@@ -22,7 +22,7 @@ watch(() => props.resource.path, () => { query.value = ''; page.value = 1; resul
 onBeforeUnmount(() => { generation++ })
 </script>
 <template>
-  <div class="page-heading"><div><p class="eyebrow">{{ resource.readOnly ? 'Histórico' : 'Cadastros da rede' }}</p><h1>{{ resource.title }}</h1><p class="subtitle">{{ resource.description }}</p></div><a v-if="!resource.readOnly" :href="`#/${resource.path}/novo`" class="btn-primary">+ Cadastrar {{ resource.singular }}</a></div>
+  <div class="page-heading"><div><p class="eyebrow">{{ resource.readOnly ? 'Histórico' : 'Cadastros da rede' }}</p><h1>{{ resource.title }}</h1><p class="subtitle">{{ resource.description }}</p></div><a v-if="!resource.readOnly || resource.canCreate" :href="`#/${resource.path}/novo`" class="btn-primary">+ {{ resource.canCreate ? 'Registrar' : 'Cadastrar' }} {{ resource.singular }}</a></div>
   <form class="search-bar" role="search" @submit.prevent="search"><label class="sr-only" for="records-query">Pesquisar {{ resource.title.toLowerCase() }}</label><PortalIcon name="search" class="size-5 text-slate-500" /><input id="records-query" v-model="query" type="search" maxlength="150" placeholder="Pesquise por nome ou identificador" /><button class="btn-primary" :disabled="loading">Pesquisar</button></form>
   <div v-if="error" class="notice-error" role="alert">{{ error }} <button class="text-link" @click="load">Tentar novamente</button></div>
   <div class="panel" :aria-busy="loading"><div class="section-heading"><h2>Registros {{ resource.readOnly ? 'de entrega' : 'cadastrados' }}</h2><span>{{ result?.total ?? '—' }} registro(s)</span></div><p v-if="loading" role="status" class="empty-state">Carregando registros…</p>

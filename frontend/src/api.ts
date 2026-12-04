@@ -29,4 +29,4 @@ export const getRecord = (resource: string, id: string) => request<DataRecord>(`
 export const createRecord = (resource: string, body: DataRecord) => request<{ id: string | number; message: string }>(`/${resource}`, body)
 export const updateRecord = (resource: string, id: string, body: DataRecord) => request<{ id: string | number; message: string }>(`/${resource}/${encodeURIComponent(id)}`, body, 'PUT')
 export const deleteRecord = (resource: string, id: string) => request<{ message: string }>(`/${resource}/${encodeURIComponent(id)}`, undefined, 'DELETE')
-export const getOptions = (resource: string, q = '') => request<{ data: Option[]; more: boolean }>(`/options/${resource}?${new URLSearchParams({ q })}`)
+export const getOptions = (resource: string, q = '', filters: Record<string, string> = {}) => request<{ data: Option[]; more: boolean }>(`/options/${resource}?${new URLSearchParams({ ...filters, q })}`)

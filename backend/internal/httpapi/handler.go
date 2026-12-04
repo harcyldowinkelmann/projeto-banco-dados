@@ -31,6 +31,7 @@ func New(db *sql.DB, logger *slog.Logger, origin string) http.Handler {
 	mux.HandleFunc("GET /api/{resource}", h.list)
 	mux.HandleFunc("GET /api/{resource}/{id}", h.detail)
 	mux.HandleFunc("POST /api/{resource}", h.create)
+	mux.HandleFunc("POST /api/dispensacoes", h.createDispensation)
 	mux.HandleFunc("PUT /api/{resource}/{id}", h.update)
 	mux.HandleFunc("DELETE /api/{resource}/{id}", h.remove)
 

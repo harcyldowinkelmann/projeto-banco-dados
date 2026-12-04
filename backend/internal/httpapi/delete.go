@@ -14,7 +14,7 @@ func (h Handler) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if cfg.readOnly {
-		respond(w, 405, map[string]string{"error": "Este recurso está disponível apenas para consulta."})
+		respond(w, 405, map[string]string{"error": "Esta operação não permite excluir dispensações registradas."})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
