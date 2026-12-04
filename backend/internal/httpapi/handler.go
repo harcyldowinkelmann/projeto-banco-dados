@@ -31,6 +31,8 @@ func New(db *sql.DB, logger *slog.Logger, origin string) http.Handler {
 	mux.HandleFunc("GET /api/{resource}", h.list)
 	mux.HandleFunc("GET /api/{resource}/{id}", h.detail)
 	mux.HandleFunc("POST /api/{resource}", h.create)
+	mux.HandleFunc("PUT /api/{resource}/{id}", h.update)
+	mux.HandleFunc("DELETE /api/{resource}/{id}", h.remove)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -42,7 +44,7 @@ func New(db *sql.DB, logger *slog.Logger, origin string) http.Handler {
 				return
 			}
 			w.Header().Set("Access-Control-Allow-Origin", origin)
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 		}
 		if r.Method == http.MethodOptions {

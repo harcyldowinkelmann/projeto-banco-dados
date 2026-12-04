@@ -95,7 +95,7 @@ A API atende em `http://127.0.0.1:8080`. Na inicialização, o backend valida a 
 | `GET /api/health` | HTTP 200 com `status: ok` e `database: connected`; HTTP 503 se a conexão falhar |
 | `GET /api/overview` | Contagens reais de UBS, suprimentos, lotes e dispensações, com horário da consulta |
 
-O backend configura limites de tempo, pool de conexões e encerramento do servidor. O CORS permite GET e POST a partir da origem definida em `FRONTEND_ORIGIN`. Todas as consultas e gravações usam parâmetros SQL; nomes de tabelas e colunas são definidos no código, nunca recebidos do cliente.
+O backend configura limites de tempo, pool de conexões e encerramento do servidor. O CORS permite GET, POST, PUT e DELETE a partir da origem definida em `FRONTEND_ORIGIN`. Todas as consultas e gravações usam parâmetros SQL; nomes de tabelas e colunas são definidos no código, nunca recebidos do cliente.
 
 ### Cadastros e consultas
 
@@ -106,9 +106,13 @@ Os recursos disponíveis são `ubs`, `funcionarios`, `suprimentos`, `fornecedore
 | `GET /api/{recurso}?q=&page=1&limit=20` | Pesquisa e listagem paginada, com `data`, `total`, `page` e `limit`; limite máximo de 100 por página |
 | `GET /api/{recurso}/{identificador}` | Detalhes, contatos e especialidades, quando presentes |
 | `POST /api/{recurso}` | Cadastro dos sete recursos cadastrais; resposta HTTP 201 com o identificador criado |
+| `PUT /api/{recurso}/{identificador}` | Atualização completa dos campos e contatos dos sete cadastros; resposta HTTP 200 com o identificador atualizado |
+| `DELETE /api/{recurso}/{identificador}` | Exclusão do cadastro e dos seus contatos; resposta HTTP 200, ou HTTP 409 se outros registros dependerem dele |
 | `GET /api/options/{recurso}?q=` | Opções pesquisáveis para selecionar cadastros relacionados nos formulários |
 
-Codifique identificadores que contenham `/`, como CRM, com `encodeURIComponent` ao montar a URL. O histórico de dispensações possui listagem e detalhes dos itens entregues. O registro operacional de novas dispensações, edição e exclusão serão implementados na etapa de funcionalidades avançadas.
+Codifique identificadores que contenham `/`, como CRM, com `encodeURIComponent` ao montar a URL. O histórico de dispensações permanece somente para consulta, com listagem e detalhes dos itens entregues. O registro operacional de novas dispensações ainda não foi implementado.
+
+Nas páginas de detalhes dos sete cadastros, use **Editar** para abrir o formulário preenchido ou **Excluir** para confirmar a exclusão. A edição reutiliza as validações existentes. Na edição de funcionários, a senha vazia ou omitida mantém o hash atual; uma nova senha segue as mesmas validações e o mesmo bcrypt do cadastro. O PUT recebe todos os campos do formulário e substitui as listas de contatos e especialidades. Alterações de identificadores e exclusões respeitam as chaves estrangeiras existentes, sem alterar o schema nem excluir outros cadastros relacionados. Se ocorrer erro, a transação também desfaz as alterações nos contatos. Registros inexistentes retornam HTTP 404.
 
 Telefones, e-mails e especialidades são enviados como listas de textos e gravados nas tabelas próprias, na mesma transação do cadastro principal. Os novos funcionários recebem senhas com bcrypt; senhas e hashes não são expostos pelas consultas. Os hashes SHA2 da carga original permanecem dados de demonstração. Autenticação ainda não foi implementada.
 
@@ -177,7 +181,7 @@ O build do frontend verifica os tipos e gera os arquivos em `frontend/dist`. A A
 - Contatos multivalorados, especialidades, validação e tratamento de erros.
 - Layout responsivo inspirado na BVS, com navegação integrada à API.
 
-Edição, exclusão e registro operacional de novas dispensações pertencem à etapa de funcionalidades avançadas. A lógica de dispensação deverá validar o saldo e atualizar o estoque dentro de uma transação; o script original não implementa essa operação automaticamente.
+Edição e exclusão estão disponíveis nos sete cadastros, com os estilos existentes. O registro operacional de novas dispensações continua pendente. A lógica de dispensação deverá validar o saldo e atualizar o estoque dentro de uma transação; o script original não implementa essa operação automaticamente.
 
 ## Verificação dos cadastros
 

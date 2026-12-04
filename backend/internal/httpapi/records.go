@@ -77,6 +77,9 @@ func (h Handler) failure(w http.ResponseWriter, err error) {
 	var dbErr *mysql.MySQLError
 	if errors.As(err, &dbErr) {
 		switch dbErr.Number {
+		case 1451:
+			respond(w, 409, map[string]string{"error": "Não foi possível alterar ou excluir: este registro está vinculado a outros dados."})
+			return
 		case 1062:
 			respond(w, 409, map[string]string{"error": "Já existe um registro com esse identificador, CPF ou login."})
 			return
@@ -229,12 +232,24 @@ func (h Handler) detail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h Handler) create(w http.ResponseWriter, r *http.Request) {
+	h.save(w, r, false)
+}
+
+func (h Handler) update(w http.ResponseWriter, r *http.Request) {
+	h.save(w, r, true)
+}
+
+func (h Handler) save(w http.ResponseWriter, r *http.Request, updating bool) {
 	cfg, ok := h.resource(w, r)
 	if !ok {
 		return
 	}
 	if cfg.readOnly {
-		respond(w, 405, map[string]string{"error": "O registro de dispensações será disponibilizado na etapa de operações de estoque."})
+		message := "O registro de dispensações será disponibilizado na etapa de operações de estoque."
+		if updating {
+			message = "Este recurso está disponível apenas para consulta."
+		}
+		respond(w, 405, map[string]string{"error": message})
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 64*1024)
@@ -254,6 +269,9 @@ func (h Handler) create(w http.ResponseWriter, r *http.Request) {
 	allowed := map[string]bool{}
 	for _, f := range cfg.fields {
 		allowed[f.name] = true
+		if updating && f.kind == "password" && (input[f.name] == nil || input[f.name] == "") {
+			continue
+		}
 		v, issue := validate(f, input[f.name])
 		if issue != "" {
 			issues[f.name] = issue
@@ -284,8 +302,8 @@ func (h Handler) create(w http.ResponseWriter, r *http.Request) {
 		respond(w, 422, map[string]any{"error": "Confira os campos informados.", "fields": issues})
 		return
 	}
-	if cfg.table == "FUNCIONARIO" {
-		hash, err := bcrypt.GenerateFromPassword([]byte(values["senha"].(string)), bcrypt.DefaultCost)
+	if password, present := values["senha"]; cfg.table == "FUNCIONARIO" && present {
+		hash, err := bcrypt.GenerateFromPassword([]byte(password.(string)), bcrypt.DefaultCost)
 		if err != nil {
 			h.failure(w, err)
 			return
@@ -301,19 +319,48 @@ func (h Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
+	if updating {
+		var existing any
+		if err = tx.QueryRowContext(ctx, "SELECT `"+cfg.key+"` FROM `"+cfg.table+"` WHERE `"+cfg.key+"`=? FOR UPDATE", r.PathValue("id")).Scan(&existing); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				respond(w, 404, map[string]string{"error": "Registro não encontrado."})
+			} else {
+				h.failure(w, err)
+			}
+			return
+		}
+		// Replace only the record's own multivalued attributes. Other relationships
+		// remain protected by the existing foreign keys (NO ACTION).
+		for _, c := range cfg.contacts {
+			if _, err = tx.ExecContext(ctx, "DELETE FROM `"+c.table+"` WHERE `"+c.owner+"`=?", r.PathValue("id")); err != nil {
+				h.failure(w, err)
+				return
+			}
+		}
+	}
 	names := []string{}
 	markers := []string{}
+	assignments := []string{}
 	args := []any{}
 	for _, f := range cfg.fields {
 		name := f.name
 		if f.kind == "password" {
 			name = "senha_hash"
 		}
+		if _, present := values[name]; !present {
+			continue
+		}
 		names = append(names, "`"+name+"`")
 		markers = append(markers, "?")
+		assignments = append(assignments, "`"+name+"`=?")
 		args = append(args, values[name])
 	}
-	if _, err = tx.ExecContext(ctx, "INSERT INTO `"+cfg.table+"` ("+strings.Join(names, ",")+") VALUES ("+strings.Join(markers, ",")+")", args...); err != nil {
+	query := "INSERT INTO `" + cfg.table + "` (" + strings.Join(names, ",") + ") VALUES (" + strings.Join(markers, ",") + ")"
+	if updating {
+		query = "UPDATE `" + cfg.table + "` SET " + strings.Join(assignments, ",") + " WHERE `" + cfg.key + "`=?"
+		args = append(args, r.PathValue("id"))
+	}
+	if _, err = tx.ExecContext(ctx, query, args...); err != nil {
 		h.failure(w, err)
 		return
 	}
@@ -329,7 +376,11 @@ func (h Handler) create(w http.ResponseWriter, r *http.Request) {
 		h.failure(w, err)
 		return
 	}
-	respond(w, 201, map[string]any{"id": values[cfg.key], "message": "Cadastro realizado com sucesso."})
+	if updating {
+		respond(w, 200, map[string]any{"id": values[cfg.key], "message": "Cadastro atualizado com sucesso."})
+	} else {
+		respond(w, 201, map[string]any{"id": values[cfg.key], "message": "Cadastro realizado com sucesso."})
+	}
 }
 
 func validate(f field, raw any) (any, string) {

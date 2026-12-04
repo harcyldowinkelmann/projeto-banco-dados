@@ -24,7 +24,7 @@ onBeforeUnmount(() => { generation++; clearTimeout(timer) })
 <template>
   <div class="lookup">
     <input v-model="query" type="search" :aria-label="`Pesquisar ${label.toLowerCase()}`" placeholder="Filtrar por nome ou identificador" maxlength="150" @input="emit('update:modelValue', '')" />
-    <select :id="id" :value="modelValue" required :aria-invalid="invalid || undefined" @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)"><option value="">{{ loading ? 'Carregando opções…' : 'Selecione um registro' }}</option><option v-for="option in options" :key="String(option.value)" :value="String(option.value)">{{ option.label }}</option></select>
+    <select :id="id" :value="modelValue" required :aria-invalid="invalid || undefined" @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)"><option value="">{{ loading ? 'Carregando opções…' : 'Selecione um registro' }}</option><option v-if="modelValue && !options.some(option => String(option.value) === modelValue)" :value="modelValue">{{ modelValue }}</option><option v-for="option in options" :key="String(option.value)" :value="String(option.value)">{{ option.label }}</option></select>
     <p v-if="more" class="field-hint">Há mais registros. Refine a pesquisa para encontrar o desejado.</p>
     <p v-if="!loading && !error && !options.length" class="field-hint">Nenhum registro encontrado. Cadastre-o no módulo correspondente.</p>
     <div v-if="error" class="field-error">{{ error }} <button type="button" class="text-link" @click="load">Tentar novamente</button></div>
