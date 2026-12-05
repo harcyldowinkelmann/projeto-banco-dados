@@ -27,7 +27,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Não foi possível criar o banco isolado.' }
     $taskCreated = $true
     $taskScript = Get-Content -Raw -Encoding UTF8 -LiteralPath 'database/init/001-schema-and-data.sql'
-    $taskScript.Replace('`mydb`', ('`' + $taskDatabaseName + '`')) | docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --user=root --batch' | Out-Null
+    $taskScript.Replace('`mydb`', ('`' + $taskDatabaseName + '`')) | docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --user=root --default-character-set=utf8mb4 --batch' | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Não foi possível preparar a carga de teste.' }
     Set-Location -LiteralPath (Join-Path $taskProjectRoot 'backend')
     go test -count=1 -run TestMySQLRegistrations -v ./internal/httpapi

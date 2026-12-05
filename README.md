@@ -68,9 +68,19 @@ docker compose ps
 
 O banco fica disponível em `127.0.0.1:3307`, usando o schema `mydb`. O nome do schema é fixado pelo script original. A porta 3307 permite manter o MySQL local na porta 3306.
 
-Na primeira inicialização, o Docker executa `database/init/001-schema-and-data.sql`. A carga contém 19 tabelas, com 10 registros fictícios em cada uma, totalizando 190 registros. O script foi preservado, incluindo chaves, índices, restrições e dados. Idade e dias até o vencimento permanecem atributos calculados.
+Na primeira inicialização, o Docker executa `database/init/001-schema-and-data.sql`. A carga contém 19 tabelas, com 10 registros fictícios em cada uma, totalizando 190 registros. O modelo, as chaves, os índices, as restrições e os dados originais foram preservados. A cópia de inicialização define explicitamente `SET NAMES utf8mb4` para importar os textos UTF-8 corretamente. Idade e dias até o vencimento permanecem atributos calculados.
 
 O volume `mysql_data` persiste os dados. Reiniciar o contêiner não repete a carga. Os scripts de inicialização só são executados quando o diretório de dados do MySQL está vazio. Não execute novamente os INSERTs sobre a carga já inserida.
+
+### Correção de caracteres da carga antiga
+
+Para um banco inicializado antes da correção de codificação, execute na raiz, usando PowerShell 7 e com o MySQL ativo:
+
+```powershell
+pwsh -NoProfile -File backend/scripts/repair-seed-encoding.ps1
+```
+
+O comando salva um backup completo em `.cache/backups/` (ignorado pelo Git) antes de executar `database/maintenance/repair-seed-encoding.sql`. O reparo usa uma transação e compara os bytes com versões corrompidas dos textos conhecidos da seed. Valores já corretos e outros cadastros são preservados; o comando não recria tabelas nem repete os INSERTs. A conexão da API também define `utf8mb4` explicitamente.
 
 Para parar o banco e manter os dados:
 

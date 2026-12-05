@@ -19,6 +19,7 @@ func Open(cfg config.Config) (*sql.DB, error) {
 	dsn.Net = "tcp"
 	dsn.Addr = net.JoinHostPort(cfg.DBHost, cfg.DBPort)
 	dsn.DBName = cfg.DBName
+	dsn.Params = map[string]string{"charset": "utf8mb4"}
 	dsn.ParseTime = true
 	dsn.Loc = time.UTC
 	dsn.Timeout = 5 * time.Second
