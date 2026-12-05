@@ -1,226 +1,247 @@
-# Controle de suprimentos em UBS
+# Controle de suprimentos e dispensações em UBS
 
-Projeto da disciplina de Projetos de Banco de Dados da UFGD. Implementa a estrutura da aula 10 e as funcionalidades básicas das aulas 11 e 12: cadastro, visualização dos dados, integração entre frontend e backend e navegação entre as telas.
+Projeto acadêmico da disciplina de Projetos de Banco de Dados da UFGD, desenvolvido por Harcyldo Leonardo Viana Winkelmann. Gerencia os cadastros das Unidades Básicas de Saúde e registra entregas de suprimentos aos pacientes, relacionando funcionários, médicos e lotes e atualizando o estoque.
 
-O backend é uma API em Go, com `net/http`, `database/sql` e o driver MySQL. O frontend usa Vue 3, TypeScript, Vite e Tailwind CSS 4. O MySQL roda no Docker e recebe a estrutura e os dados fictícios do script fornecido no trabalho.
+**Tecnologias:** Go, Vue 3, TypeScript, Vite, Tailwind CSS e MySQL 8.0. O MySQL executa no Docker; backend e frontend executam nos terminais da máquina.
 
-## Pré-requisitos
+Repositório: [harcyldowinkelmann/projeto-banco-dados](https://github.com/harcyldowinkelmann/projeto-banco-dados).
 
-- Go 1.23 ou superior.
-- Node.js 22.12 ou superior e npm.
-- Docker Desktop com o serviço ativo e suporte a contêineres Linux.
-- Docker Compose v2.
+## 1. Pré-requisitos
 
-## Estrutura
+- Git e **Git Bash** no Windows, para os comandos principais deste README.
+- Go **1.23 ou superior**.
+- Node.js **22.12 ou superior**, com npm.
+- Docker Desktop aberto, com suporte a contêineres Linux e Docker Compose v2.
+- Acesso à internet na primeira instalação, para baixar as dependências e a imagem do MySQL.
 
-```text
-backend/
-  cmd/api/                 Entrada da API e encerramento do servidor
-  internal/config/         Leitura e validação do ambiente
-  internal/database/       Conexão e pool MySQL
-  internal/httpapi/        Rotas, cadastros, consultas, validações e testes
-  scripts/                 Verificação em um banco isolado
-  .env.example
-  go.mod
-  go.sum
-frontend/
-  src/components/          Ícones e seleção de registros relacionados
-  src/views/               Visão geral, listagem, cadastro e detalhes
-  src/resources.ts         Campos e colunas dos módulos
-  src/api.ts               Cliente HTTP e tratamento de erros
-  .env.example
-  package.json
-  package-lock.json
-database/init/
-  001-schema-and-data.sql   Cópia do script SQL fornecido
-.env.example               Variáveis do MySQL no Docker
-compose.yaml
+PowerShell 7 (`pwsh`) é necessário apenas para os scripts opcionais de integração e reparo da carga antiga.
+
+## 2. Obter o projeto e configurar o ambiente
+
+No **Git Bash**:
+
+```bash
+git clone https://github.com/harcyldowinkelmann/projeto-banco-dados.git
+cd projeto-banco-dados
+
+cp -n .env.example .env
+cp -n backend/.env.example backend/.env
+cp -n frontend/.env.example frontend/.env
 ```
 
-## Preparar o ambiente
+Se já possui o projeto, abra o Git Bash na pasta que contém `compose.yaml`, `backend/` e `frontend/` e execute apenas as cópias que forem necessárias. O `cp -n` preserva arquivos de configuração já existentes.
 
-Os comandos abaixo são para PowerShell, a partir da raiz do projeto. Em uma nova cópia do repositório, crie os arquivos locais de configuração:
+Os exemplos estão preparados para execução local e usam os seguintes valores:
 
-```powershell
-Copy-Item .env.example .env
-Copy-Item backend/.env.example backend/.env
-Copy-Item frontend/.env.example frontend/.env
-```
-
-Os `.env` são ignorados pelo Git. Os exemplos contêm credenciais apenas para desenvolvimento local. Se alterar o usuário, a senha ou a porta do MySQL no `.env` da raiz, atualize os valores correspondentes em `backend/.env`.
-
-| Arquivo | Variáveis principais |
+| Configuração | Valor padrão |
 | --- | --- |
-| `.env` | `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` |
-| `backend/.env` | `HTTP_PORT`, `FRONTEND_ORIGIN`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` |
-| `frontend/.env` | `VITE_API_BASE_URL`, `API_PROXY_TARGET` |
+| Interface | `http://localhost:5173` |
+| API | `http://127.0.0.1:8080` |
+| MySQL | `127.0.0.1:3307` |
+| Banco/schema | `mydb` |
+| Usuário do banco | `ubs_app` |
+| Senha do banco | `ubs_dev_password` |
+| Senha administrativa do MySQL no Docker | `mysql_root_dev_password` |
 
-`VITE_API_BASE_URL=/api` usa o proxy do Vite para comunicar o frontend com a API. `API_PROXY_TARGET` define o endereço do backend. Se mudar a porta do backend, ajuste essa variável. Se mudar a origem do frontend, ajuste `FRONTEND_ORIGIN`.
+Essas são credenciais de desenvolvimento do **banco de dados**. A interface não solicita essas credenciais.
 
-## Iniciar o banco
+- `.env`: configuração do MySQL no Docker.
+- `backend/.env`: conexão da API com o MySQL e origem permitida do frontend.
+- `frontend/.env`: `VITE_API_BASE_URL=/api` e `API_PROXY_TARGET=http://127.0.0.1:8080` para o proxy do Vite.
 
-Com o Docker Desktop ativo:
+Se alterar usuário, senha ou porta do banco, atualize também `backend/.env`. Se alterar a porta da API, ajuste `API_PROXY_TARGET` em `frontend/.env`. Se alterar o endereço do frontend, ajuste `FRONTEND_ORIGIN` em `backend/.env`. Os arquivos `.env` locais são ignorados pelo Git; os `.env.example` fazem parte da entrega.
 
-```powershell
+## 3. Iniciar o banco de dados
+
+Com Docker Desktop aberto, execute na **raiz do projeto**:
+
+```bash
 docker compose up -d --wait
 docker compose ps
 ```
 
-O banco fica disponível em `127.0.0.1:3307`, usando o schema `mydb`. O nome do schema é fixado pelo script original. A porta 3307 permite manter o MySQL local na porta 3306.
+Aguarde o serviço MySQL ficar `healthy`. A porta padrão é **3307**, permitindo manter outro MySQL local na porta 3306.
 
-Na primeira inicialização, o Docker executa `database/init/001-schema-and-data.sql`. A carga contém 19 tabelas, com 10 registros fictícios em cada uma, totalizando 190 registros. O modelo, as chaves, os índices, as restrições e os dados originais foram preservados. A cópia de inicialização define explicitamente `SET NAMES utf8mb4` para importar os textos UTF-8 corretamente. Idade e dias até o vencimento permanecem atributos calculados.
+Na primeira inicialização, o Docker executa automaticamente `database/init/001-schema-and-data.sql`, criando **19 tabelas com 10 registros fictícios cada: 190 registros iniciais**. O script define `SET NAMES utf8mb4` para preservar os acentos. Não é necessário executar a seed manualmente.
 
-O volume `mysql_data` persiste os dados. Reiniciar o contêiner não repete a carga. Os scripts de inicialização só são executados quando o diretório de dados do MySQL está vazio. Não execute novamente os INSERTs sobre a carga já inserida.
+O volume `mysql_data` mantém os dados entre reinicializações. As contagens aumentam com os novos cadastros e dispensações. A carga automática só ocorre quando o diretório de dados do MySQL está vazio; não repita os INSERTs sobre um banco já carregado.
 
-### Correção de caracteres da carga antiga
+As variáveis `MYSQL_USER` e `MYSQL_PASSWORD` criam o usuário na primeira inicialização. Alterar apenas o `.env` depois disso não modifica o usuário ou a senha já gravados no banco existente.
 
-Para um banco inicializado antes da correção de codificação, execute na raiz, usando PowerShell 7 e com o MySQL ativo:
+## 4. Iniciar o backend
 
-```powershell
-pwsh -NoProfile -File backend/scripts/repair-seed-encoding.ps1
-```
+Em um terminal **Git Bash**, partindo da raiz:
 
-O comando salva um backup completo em `.cache/backups/` (ignorado pelo Git) antes de executar `database/maintenance/repair-seed-encoding.sql`. O reparo usa uma transação e compara os bytes com versões corrompidas dos textos conhecidos da seed. Valores já corretos e outros cadastros são preservados; o comando não recria tabelas nem repete os INSERTs. A conexão da API também define `utf8mb4` explicitamente.
-
-Para parar o banco e manter os dados:
-
-```powershell
-docker compose stop
-```
-
-## Iniciar o backend
-
-Em um terminal:
-
-```powershell
-Set-Location backend
+```bash
+cd backend
 go mod download
 go run ./cmd/api
 ```
 
-A API atende em `http://127.0.0.1:8080`. Na inicialização, o backend valida a configuração e verifica a conexão MySQL. Se o banco estiver indisponível, informa o erro e encerra, em vez de anunciar uma conexão inexistente.
+Mantenha esse terminal aberto. O backend verifica a conexão com o MySQL antes de disponibilizar a API.
 
-| Rota | Resultado |
-| --- | --- |
-| `GET /api/health` | HTTP 200 com `status: ok` e `database: connected`; HTTP 503 se a conexão falhar |
-| `GET /api/overview` | Contagens reais de UBS, suprimentos, lotes e dispensações, com horário da consulta |
+Acesse **http://127.0.0.1:8080/api/health** para conferir a conexão. O resultado esperado é:
 
-O backend configura limites de tempo, pool de conexões e encerramento do servidor. O CORS permite GET, POST, PUT e DELETE a partir da origem definida em `FRONTEND_ORIGIN`. Todas as consultas e gravações usam parâmetros SQL; nomes de tabelas e colunas são definidos no código, nunca recebidos do cliente.
+```json
+{"database":"connected","status":"ok"}
+```
 
-### Cadastros e consultas
+A raiz `http://127.0.0.1:8080/` retorna **404**, pois a API não possui página inicial nesse endereço. A interface é acessada pela porta 5173.
 
-Os recursos disponíveis são `ubs`, `funcionarios`, `suprimentos`, `fornecedores`, `lotes`, `medicos`, `pacientes` e `dispensacoes`.
+## 5. Iniciar o frontend e acessar o sistema
 
-| Rota | Resultado |
-| --- | --- |
-| `GET /api/{recurso}?q=&page=1&limit=20` | Pesquisa e listagem paginada, com `data`, `total`, `page` e `limit`; limite máximo de 100 por página |
-| `GET /api/{recurso}/{identificador}` | Detalhes, contatos e especialidades, quando presentes |
-| `POST /api/{recurso}` | Cadastro dos sete recursos cadastrais; resposta HTTP 201 com o identificador criado |
-| `PUT /api/{recurso}/{identificador}` | Atualização completa dos campos e contatos dos sete cadastros; resposta HTTP 200 com o identificador atualizado |
-| `DELETE /api/{recurso}/{identificador}` | Exclusão do cadastro e dos seus contatos; resposta HTTP 200, ou HTTP 409 se outros registros dependerem dele |
-| `GET /api/options/{recurso}?q=` | Opções pesquisáveis para selecionar cadastros relacionados nos formulários |
+Abra **outro terminal Git Bash**, na raiz do projeto:
 
-Codifique identificadores que contenham `/`, como CRM, com `encodeURIComponent` ao montar a URL. O histórico de dispensações permanece somente para consulta, com listagem e detalhes dos itens entregues. O registro operacional de novas dispensações ainda não foi implementado.
-
-Nas páginas de detalhes dos sete cadastros, use **Editar** para abrir o formulário preenchido ou **Excluir** para confirmar a exclusão. A edição reutiliza as validações existentes. Na edição de funcionários, a senha vazia ou omitida mantém o hash atual; uma nova senha segue as mesmas validações e o mesmo bcrypt do cadastro. O PUT recebe todos os campos do formulário e substitui as listas de contatos e especialidades. Alterações de identificadores e exclusões respeitam as chaves estrangeiras existentes, sem alterar o schema nem excluir outros cadastros relacionados. Se ocorrer erro, a transação também desfaz as alterações nos contatos. Registros inexistentes retornam HTTP 404.
-
-Telefones, e-mails e especialidades são enviados como listas de textos e gravados nas tabelas próprias, na mesma transação do cadastro principal. Os novos funcionários recebem senhas com bcrypt; senhas e hashes não são expostos pelas consultas. Os hashes SHA2 da carga original permanecem dados de demonstração. Autenticação ainda não foi implementada.
-
-O backend valida obrigatoriedade, tamanho, tipos, datas, UF, quantidades e formatos dos identificadores. CPF, CNPJ e CNS são conferidos pelo número de dígitos, sem validar dígitos verificadores, para manter compatibilidade com os dados fictícios do trabalho. Identificadores e login duplicados retornam HTTP 409; campos inválidos e vínculos inexistentes retornam HTTP 422. Nenhum lote pode ser cadastrado com saldo negativo ou validade anterior à fabricação. Idade e dias restantes continuam calculados durante a consulta.
-
-## Iniciar o frontend
-
-Em outro terminal, a partir da raiz:
-
-```powershell
-Set-Location frontend
+```bash
+cd frontend
 npm ci
 npm run dev
 ```
 
-Abra `http://localhost:5173`. O portal possui visão geral, navegação lateral, pesquisa, listagens, formulários e páginas de detalhes. A navegação usa URLs com hash, permitindo voltar e avançar no navegador e abrir diretamente um módulo, por exemplo `#/pacientes` ou `#/lotes/novo`.
+Mantenha esse terminal aberto e acesse **[http://localhost:5173](http://localhost:5173)**. O acesso é direto, sem login.
 
-O layout foi inspirado na [BVS Saúde Pública Brasil](https://saudepublica.bvs.br): cabeçalho verde, ícones azuis, fundo branco, menu lateral e organização por seções. A aplicação usa identidade própria e não reproduz os logotipos institucionais do site. Em telas pequenas, o menu é recolhido e as colunas se reorganizam. Tabelas podem ser roladas horizontalmente.
+`go mod download` e `npm ci` instalam as dependências. Nas próximas execuções, basta iniciar o banco e executar `go run ./cmd/api` em `backend/` e `npm run dev` em `frontend/`.
 
-Nos formulários, campos obrigatórios são marcados com *. Contatos e especialidades aceitam uma ocorrência por linha. Campos relacionados possuem filtro e seleção do registro; quando houver mais de 50 opções, refine a pesquisa. Após salvar, o portal exibe uma confirmação e abre o detalhe do registro. Erros de validação preservam os valores digitados. A senha do funcionário nunca é exibida na página de detalhes.
+O Go não recarrega o código automaticamente. Após atualizar o backend, encerre o processo com **Ctrl + C no terminal em que ele foi iniciado** e execute novamente `go run ./cmd/api`.
 
-## Conferir a integração
+## 6. Utilizar os cadastros e o CRUD
 
-Com banco e backend ativos, a partir da raiz:
+O menu contém UBS, funcionários, suprimentos, fornecedores, lotes, médicos, pacientes e dispensações.
 
-```powershell
-Invoke-RestMethod http://127.0.0.1:8080/api/health
-Invoke-RestMethod http://127.0.0.1:8080/api/overview
-Invoke-RestMethod http://localhost:5173/api/overview
+Nos **sete cadastros**, estão disponíveis:
+
+1. **Criar:** abrir o módulo, clicar em **Cadastrar**, preencher o formulário e salvar.
+2. **Consultar:** pesquisar na listagem e abrir **Ver detalhes**.
+3. **Atualizar:** na página de detalhes, clicar em **Editar**, alterar os campos e salvar.
+4. **Excluir:** na página de detalhes, clicar em **Excluir** e confirmar.
+
+Identificadores devem ser únicos. As chaves estrangeiras impedem excluir ou alterar o identificador de um registro usado por outros cadastros; nesse caso, a interface informa o impedimento. Telefones, e-mails e especialidades aceitam uma ocorrência por linha e são gravados nas tabelas próprias.
+
+Na edição de funcionários, senha em branco mantém a atual. Novas senhas usam bcrypt e não são exibidas nas consultas. CPF, CNPJ e CNS são validados pelo tamanho e formato, sem conferência de dígitos verificadores, para admitir os dados fictícios do projeto.
+
+## 7. Registrar uma dispensação e demonstrar os relacionamentos
+
+1. Abra **Dispensações → Registrar dispensação**.
+2. Informe um **protocolo único** e a data de emissão da receita.
+3. Selecione o **funcionário responsável**. Sua UBS será exibida e determinará os lotes disponíveis.
+4. Selecione o **paciente** e o **médico prescritor**.
+5. Escolha um lote e informe a quantidade entregue. Use **Adicionar lote** para incluir outros itens.
+6. Confira os dados e clique em **Confirmar dispensação**.
+7. Consulte a entrega no histórico e confira o saldo atualizado no módulo **Lotes e validade**.
+
+A seleção mostra suprimento, número do lote, saldo e validade. São oferecidos lotes com saldo positivo da UBS do funcionário. Cada lote deve ser informado uma única vez na entrega, com quantidade inteira positiva.
+
+O backend grava, em **uma única transação**:
+
+- `DISPENSACAO`, vinculando funcionário, paciente e médico e registrando automaticamente data e hora da entrega.
+- `ITEM_DISPENSACAO`, vinculando cada lote à entrega com sua quantidade.
+- A baixa do saldo de cada `LOTE`.
+
+Se algum item for inválido ou não houver saldo suficiente, toda a operação é desfeita. Os lotes são bloqueados durante a transação para controlar retiradas simultâneas. As dispensações registradas possuem consulta e detalhes; **edição e exclusão de dispensações não estão disponíveis**.
+
+Nos detalhes, os identificadores de paciente, funcionário e médico e os números dos lotes permitem abrir os respectivos cadastros. Uma entrega com vários lotes demonstra a relação **N:N** entre dispensação e lote. Para demonstrá-la com a carga inicial, cadastre antes um segundo lote na mesma UBS do funcionário escolhido: os lotes originais estão distribuídos entre unidades diferentes.
+
+Idade e dias restantes para o vencimento são calculados durante a consulta. A validade é exibida para conferência; não há bloqueio automático de lotes vencidos.
+
+## 8. Encerrar os serviços
+
+Pressione **Ctrl + C** em cada terminal onde backend e frontend estiverem rodando. Depois, na raiz:
+
+```bash
+docker compose stop
 ```
 
-A última chamada passa pelo proxy do frontend. Para conferir a carga completa no MySQL:
+Os dados do banco permanecem no volume. Para iniciá-lo novamente, use `docker compose up -d --wait`.
 
-```powershell
-docker compose exec mysql mysql -u ubs_app -p mydb
+## 9. Problemas comuns
+
+| Situação | Como resolver |
+| --- | --- |
+| `ECONNREFUSED 127.0.0.1:8080` no frontend | Confira se o backend iniciou e se a porta corresponde a `API_PROXY_TARGET`. Leia o erro no terminal do backend. |
+| Backend não conecta ao MySQL | Confira Docker Desktop, `docker compose ps` e os valores em `.env` e `backend/.env`. |
+| Porta 8080 ou 5173 em uso | Já existe um processo utilizando a porta. Encerre o processo correspondente no terminal em que foi iniciado antes de abrir outra instância. |
+| Resposta inválida ao editar/excluir | Reinicie o backend após atualizar o código. Se persistir, confira a resposta na aba Network do navegador e o terminal da API. |
+| Identificador duplicado | Escolha um código, protocolo ou identificador ainda não cadastrado. |
+| Exclusão bloqueada | O registro está vinculado a outros dados e a chave estrangeira impede a exclusão. |
+| Nenhum lote disponível para a entrega | Confira se há lotes com saldo na UBS do funcionário selecionado e se o filtro de pesquisa corresponde ao item desejado. |
+| Acentos corrompidos em uma carga antiga | Execute o reparo abaixo. Novas instalações já usam a seed com UTF-8 explícito. |
+
+### Reparar a codificação de uma carga antiga
+
+Com MySQL ativo, execute na raiz, em um terminal com PowerShell 7 disponível:
+
+```bash
+pwsh -NoProfile -File backend/scripts/repair-seed-encoding.ps1
 ```
 
-Informe a senha de `MYSQL_PASSWORD` quando solicitado e use a consulta de contagem ao final do script SQL. Se alterou `MYSQL_USER`, substitua `ubs_app` no comando. O resultado inicial esperado é 19 tabelas com 10 registros cada.
+O script salva um backup completo em `.cache/backups/` antes de executar `database/maintenance/repair-seed-encoding.sql`. A correção é transacional e compara os bytes com versões corrompidas dos textos conhecidos da seed. Preserva valores já corretos e outros cadastros, sem recriar tabelas ou repetir INSERTs. Os backups locais são ignorados pelo Git.
 
-## Builds
+## 10. Estrutura e verificações opcionais
 
-No backend:
+```text
+backend/
+  cmd/api/                    Entrada da API
+  internal/config/            Variáveis de ambiente
+  internal/database/          Conexão MySQL em utf8mb4
+  internal/httpapi/           CRUD, dispensação, consultas e testes
+  scripts/                    Integração e reparo da carga antiga
+  .env.example
+  go.mod / go.sum
+frontend/
+  src/components/             Campos de seleção e ícones
+  src/views/                  Visão geral, cadastros, detalhes e dispensação
+  src/api.ts                  Cliente HTTP
+  src/resources.ts            Definição dos módulos
+  .env.example
+  package.json / package-lock.json
+database/
+  init/001-schema-and-data.sql Estrutura e carga inicial
+  maintenance/                Correção de codificação da seed
+.env.example                  Configuração do MySQL no Docker
+compose.yaml                  Serviço MySQL e volume persistente
+README.md                     Instruções de instalação, execução e uso
+```
 
-```powershell
+### API
+
+| Método e rota | Finalidade |
+| --- | --- |
+| `GET /api/health` | Verificar conexão com o banco. |
+| `GET /api/overview` | Consultar contagens reais dos módulos principais. |
+| `GET /api/{recurso}?q=&page=1&limit=20` | Pesquisar e listar registros com paginação. |
+| `GET /api/{recurso}/{identificador}` | Consultar detalhes. |
+| `POST /api/{recurso}` | Criar um dos sete cadastros. |
+| `PUT /api/{recurso}/{identificador}` | Atualizar um dos sete cadastros. |
+| `DELETE /api/{recurso}/{identificador}` | Excluir um dos sete cadastros. |
+| `POST /api/dispensacoes` | Registrar entrega, itens e baixa de estoque. |
+| `GET /api/options/{recurso}?q=` | Consultar opções dos campos relacionados. |
+| `GET /api/options/lotes?funcionario_cpf=...&q=` | Consultar lotes com saldo da UBS do funcionário. |
+
+Os recursos são `ubs`, `funcionarios`, `suprimentos`, `fornecedores`, `lotes`, `medicos`, `pacientes` e `dispensacoes`. Identificadores com `/`, como CRM, devem ser codificados com `encodeURIComponent` ao montar URLs. O PUT recebe todos os campos do formulário e substitui as listas de contatos e especialidades. Erros de campos retornam HTTP 422; duplicidades, vínculos que impedem alterações e saldo insuficiente retornam HTTP 409; registros inexistentes retornam HTTP 404.
+
+### Compilação e testes disponíveis
+
+Na pasta `backend/`:
+
+```bash
 go build -o bin/api.exe ./cmd/api
+go test ./...
 ```
 
-No frontend:
+Na pasta `frontend/`:
 
-```powershell
+```bash
 npm run build
 ```
 
-O build do frontend verifica os tipos e gera os arquivos em `frontend/dist`. A API deve receber suas variáveis de ambiente também quando executada pelo binário. O proxy do Vite é de desenvolvimento; a configuração do servidor para servir o frontend compilado e encaminhar `/api` será tratada na etapa de implantação.
+O build do frontend verifica os tipos e gera `frontend/dist`. O backend carrega seu `.env` a partir do diretório de execução; execute o binário a partir de `backend/` ou forneça as variáveis pelo ambiente. O proxy de `/api` descrito neste README funciona com o servidor de desenvolvimento do Vite; uma implantação dos arquivos compilados exige configurar o servidor que receberá essas requisições.
 
-## Escopo desta entrega
+Para a integração existente com MySQL isolado, execute na raiz:
 
-- Repositório Git inicializado, com arquivos de ambiente e artefatos locais ignorados.
-- Dependências declaradas, com `go.sum` e `package-lock.json` para instalação reproduzível.
-- Backend Go e frontend Vue/Tailwind configurados.
-- MySQL no Docker, com volume persistente e carga do modelo fornecido.
-- Rotas para verificar a conexão e consultar um resumo dos dados.
-- Cadastro de UBS, funcionários, suprimentos, fornecedores, lotes, médicos e pacientes.
-- Listagem, pesquisa, paginação e detalhes nos oito módulos.
-- Histórico de dispensações com itens, quantidades, paciente, médico e funcionário.
-- Contatos multivalorados, especialidades, validação e tratamento de erros.
-- Layout responsivo inspirado na BVS, com navegação integrada à API.
-
-Edição e exclusão estão disponíveis nos sete cadastros, com os estilos existentes. O registro operacional de novas dispensações continua pendente. A lógica de dispensação deverá validar o saldo e atualizar o estoque dentro de uma transação; o script original não implementa essa operação automaticamente.
-
-## Verificação dos cadastros
-
-Os testes de validação podem ser executados no backend com `go test ./...`. O teste de integração é ignorado quando não recebe a configuração de um banco isolado.
-
-Para conferir a persistência dos sete cadastros, os relacionamentos, contatos, senhas, duplicidades, pesquisas e o histórico, execute, com Docker ativo, a partir da raiz:
-
-```powershell
+```bash
 pwsh -NoProfile -File backend/scripts/check-integration.ps1
 ```
 
-O script cria um banco temporário com prefixo `ubs_aulas11_check_` e identificador aleatório, importa uma cópia do modelo, executa os testes e remove somente esse banco ao final. O banco `mydb` do projeto não é modificado. A operação requer acesso ao Docker e usa as credenciais administrativas do próprio contêiner apenas para a verificação isolada.
+Esse script cria um banco temporário com prefixo `ubs_aulas11_check_`, importa a seed, verifica os sete cadastros e consultas relacionadas e remove o banco temporário ao final. O banco `mydb` do projeto não é modificado. Sem essa configuração isolada, o teste de integração é ignorado pelo `go test ./...`.
 
-## Verificações realizadas em 10/10/2026
-
-- Build do backend concluído com Go 1.23.3.
-- Verificação de tipos e build do frontend concluídos com Node.js 22.22.3.
-- Configuração do Docker Compose validada e contêiner MySQL saudável.
-- Script SQL copiado com o mesmo SHA-256 do arquivo original.
-- Consulta completa da carga confirmou 19 tabelas com 10 registros cada.
-- `/api/health` respondeu com o banco conectado.
-- `/api/overview` respondeu com as quatro contagens iguais a 10.
-- Servidor de desenvolvimento do frontend iniciado em `http://localhost:5173`.
-
-### Aulas 11 e 12
-
-- Testes de validação e restrição de origem aprovados.
-- Integração com MySQL aprovada para os sete cadastros, consultas de detalhes, pesquisa e paginação dos oito recursos.
-- Persistência de contatos e especialidades, hash bcrypt, duplicidades e rejeição de vínculo inexistente conferidos no banco isolado.
-- Histórico de dispensações e itens relacionados conferido.
-- Banco temporário removido ao final da verificação, preservando `mydb`.
-- Verificação de tipos e build do frontend e compilação do backend concluídos.
+Os testes disponíveis não cobrem integralmente as operações de atualização, exclusão e dispensação.
